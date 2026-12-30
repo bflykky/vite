@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import readline from 'node:readline'
 import colors from 'picocolors'
 import type { PreviewServer } from './preview'
@@ -33,7 +34,9 @@ export type CLIShortcut<Server = ViteDevServer | PreviewServer> = {
 export function bindCLIShortcuts<Server extends ViteDevServer | PreviewServer>(
   server: Server,
   opts?: BindCLIShortcutsOptions<Server>,
-  enabled: boolean = process.stdin.isTTY && !process.env.CI,
+  enabled: boolean = process.stdin.isTTY &&
+    !process.env.CI &&
+    !isBackgroundProcess(),
 ): void {
   if (!server.httpServer || !enabled) {
     return
@@ -123,6 +126,24 @@ export function bindCLIShortcuts<Server extends ViteDevServer | PreviewServer>(
   }
 
   server._shortcutsState!.rl.on('line', onInput)
+}
+
+/**
+ * The OS suspends a background process (e.g. `vite preview &`) when it reads
+ * from the terminal, which makes the server stop responding.
+ */
+function isBackgroundProcess(): boolean {
+  if (process.platform === 'win32') return false
+  try {
+    const state = execFileSync('ps', ['-o', 'stat=', '-p', `${process.pid}`], {
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    const isForeground = state.includes('+')
+    return !isForeground
+  } catch {
+    return false
+  }
 }
 
 const BASE_DEV_SHORTCUTS: CLIShortcut<ViteDevServer>[] = [

@@ -1,10 +1,36 @@
+import { execFileSync } from 'node:child_process'
 import type { Mock } from 'vitest'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, onTestFinished, test, vi } from 'vitest'
 import { preview } from '../preview'
 import { createServer } from '../server'
 import { bindCLIShortcuts } from '../shortcuts'
 
+vi.mock('node:child_process', { spy: true })
+
 describe('bindCLIShortcuts', () => {
+  test.skipIf(process.platform === 'win32')(
+    'reads the terminal only when the process is in the foreground',
+    async () => {
+      vi.stubEnv('CI', '')
+      const { isTTY } = process.stdin
+      process.stdin.isTTY = true
+      onTestFinished(() => {
+        vi.unstubAllEnvs()
+        process.stdin.isTTY = isTTY
+      })
+      const server = await preview()
+      onTestFinished(() => server.close())
+
+      vi.mocked(execFileSync).mockReturnValueOnce('S\n')
+      server.bindCLIShortcuts()
+      expect(server._shortcutsState).toBeUndefined()
+
+      vi.mocked(execFileSync).mockReturnValueOnce('S+\n')
+      server.bindCLIShortcuts()
+      expect(server._shortcutsState).toBeDefined()
+    },
+  )
+
   for (const [serverName, startServer] of [
     ['dev server', () => createServer()],
     ['preview server', () => preview()],
