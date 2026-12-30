@@ -180,6 +180,7 @@ const devHtmlHook: IndexHtmlTransformHook = async (
   const styleUrl: AssetNode[] = []
   const inlineStyles: InlineStyleAttribute[] = []
   const inlineModuleUrls: string[] = []
+  const entryModuleUrls: string[] = []
   const safeModulePathRegistrations: Promise<void>[] = []
   const processNodeUrl = (
     url: string,
@@ -216,6 +217,7 @@ const devHtmlHook: IndexHtmlTransformHook = async (
           url = injectQuery(url, `t=${mod.lastHMRTimestamp}`)
         }
         if (scriptType === 'module' && shouldPreTransform(decodedUrl, config)) {
+          entryModuleUrls.push(moduleUrl)
           preTransformRequest(server!, moduleUrl)
         }
       }
@@ -373,6 +375,13 @@ const devHtmlHook: IndexHtmlTransformHook = async (
   }
 
   await Promise.all([
+    ...entryModuleUrls.map(async (url) => {
+      const { moduleGraph, pluginContainer } = server!.environments.client
+      const entryId = await pluginContainer.resolveId(url)
+      if (!entryId) return
+      const mod = await moduleGraph._ensureEntryFromUrl(url, true, entryId)
+      mod.isHtmlEntry = true
+    }),
     ...styleUrl.map(async ({ start, end, code }, index) => {
       const url = `${proxyModulePath}?html-proxy&direct&index=${index}.css`
 

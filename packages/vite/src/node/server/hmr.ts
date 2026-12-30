@@ -854,7 +854,7 @@ function propagateUpdate(
       isWithinCircularImport: isNodeWithinCircularImports(node, currentChain),
     })
   } else {
-    if (!node.importers.size) {
+    if (!node.importers.size || node.isHtmlEntry) {
       return true
     }
   }

@@ -55,6 +55,11 @@ export class EnvironmentModuleNode {
   lastHMRInvalidationReceived = false
   lastInvalidationTimestamp = 0
   /**
+   * An HTML page runs this module, so only a page load can run it again.
+   * @internal
+   */
+  isHtmlEntry = false
+  /**
    * If the module only needs to update its imports timestamp (e.g. within an HMR chain),
    * it is considered soft-invalidated. In this state, its `transformResult` should exist,
    * and the next `transformRequest` for this module will replace the timestamps.
