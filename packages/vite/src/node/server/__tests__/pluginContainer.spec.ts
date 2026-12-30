@@ -101,6 +101,23 @@ describe('plugin container', () => {
       expect(onTransform).toHaveBeenCalledWith(21)
     })
 
+    it('throws only for ModuleInfo properties that are not supported in dev', async () => {
+      const entryUrl = '/x.js'
+      await using environment = await getDevEnvironment({
+        plugins: [{ name: 'p1', resolveId: (id) => id }],
+      })
+      await environment.moduleGraph.ensureEntryFromUrl(entryUrl, false)
+      const moduleInfo: any =
+        environment.pluginContainer.getModuleInfo(entryUrl)
+
+      expect(moduleInfo.attributes ?? moduleInfo.assertions).toBeUndefined()
+      expect(moduleInfo[Symbol.toStringTag]).toBeUndefined()
+      await expect(Promise.resolve(moduleInfo)).resolves.toBe(moduleInfo)
+      expect(() => moduleInfo.isEntry).toThrow(
+        'The "isEntry" property of ModuleInfo is not supported.',
+      )
+    })
+
     it('can pass metadata between plugins', async () => {
       const entryUrl = '/x.js'
 

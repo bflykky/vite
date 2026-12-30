@@ -111,6 +111,25 @@ import { withModuleUrlAttributes } from './moduleUrl'
 // same default value of "moduleInfo.meta" as in Rollup
 const EMPTY_OBJECT = Object.freeze({})
 
+type SupportedModuleInfoProps = 'id' | 'meta'
+type OptionalModuleInfoProps = 'description' | 'packageJsonPath'
+
+const unsupportedModuleInfoProps: Record<
+  Exclude<keyof ModuleInfo, SupportedModuleInfoProps | OptionalModuleInfoProps>,
+  true
+> = {
+  moduleSideEffects: true,
+  ast: true,
+  code: true,
+  importers: true,
+  dynamicImporters: true,
+  importedIds: true,
+  dynamicallyImportedIds: true,
+  exports: true,
+  isEntry: true,
+  inputFormat: true,
+}
+
 const debugSourcemapCombineFilter =
   process.env.DEBUG_VITE_SOURCEMAP_COMBINE_FILTER
 const debugSourcemapCombine = createDebugger('vite:sourcemap-combine', {
@@ -281,13 +300,12 @@ class EnvironmentPluginContainer<Env extends Environment = Environment> {
             if (key in info) {
               return info[key]
             }
-            // Don't throw an error when returning from an async function
-            if (key === 'then') {
-              return undefined
+            if (Object.hasOwn(unsupportedModuleInfoProps, key)) {
+              throw Error(
+                `[vite] The "${key}" property of ModuleInfo is not supported.`,
+              )
             }
-            throw Error(
-              `[vite] The "${key}" property of ModuleInfo is not supported.`,
-            )
+            return undefined
           },
         },
       )
