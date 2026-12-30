@@ -66,6 +66,7 @@ import {
   isJSRequest,
   moduleListContains,
   normalizePath,
+  partialEncodeURIPath,
   prettifyUrl,
   removeImportQuery,
   removeTimestampQuery,
@@ -704,7 +705,12 @@ export function importAnalysisPlugin(config: ResolvedConfig): Plugin {
               start,
             )
             const browserUrl = resolved
-              ? moduleUrlToBrowserUrl(moduleUrl, ssr ? '' : base)
+              ? moduleUrlToBrowserUrl(
+                  environment.config.dev.moduleRunnerTransform
+                    ? moduleUrl
+                    : partialEncodeURIPath(moduleUrl),
+                  ssr ? '' : base,
+                )
               : specifier
             if (id != null) {
               environment.safeModulePaths.addId(id)

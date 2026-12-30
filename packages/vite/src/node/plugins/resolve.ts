@@ -36,6 +36,7 @@ import { moduleUrlToFilePath } from '../server/moduleUrl'
 import {
   bareImportRE,
   createDebugger,
+  decodeURIIfPossible,
   deepImportRE,
   getNpmPackageName,
   injectQuery,
@@ -372,6 +373,26 @@ export function oxcResolvePlugin(
       },
     ),
   ]
+}
+
+/** Import specifiers are URLs in native ESM, so `./a%20b.js` imports `a b.js`. */
+export function encodedImportPathPlugin(): Plugin {
+  return {
+    name: 'vite:encoded-import-path',
+    resolveId: {
+      filter: { id: /%[\da-f]{2}/i },
+      handler(id, importer, options) {
+        // URLs from HTML and from requests to the dev server, whose importer is
+        // `index.html`, are already decoded and must not be decoded twice.
+        if (!importer || importer.endsWith('.html')) return
+        if (!relativePrefixRE.test(id) && !path.isAbsolute(id)) return
+        const { file, postfix } = splitFileAndPostfix(id)
+        const decodedFile = decodeURIIfPossible(file)
+        if (decodedFile === undefined || decodedFile === file) return
+        return this.resolve(decodedFile + postfix, importer, options)
+      },
+    },
+  }
 }
 
 function optimizerResolvePlugin(

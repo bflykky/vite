@@ -38,7 +38,7 @@ import {
   createIdFilter,
 } from './pluginFilter'
 import { preAliasPlugin } from './preAlias'
-import { oxcResolvePlugin } from './resolve'
+import { encodedImportPathPlugin, oxcResolvePlugin } from './resolve'
 import { wasmHelperPlugin } from './wasm'
 import { webWorkerPlugin } from './worker'
 import { workerImportMetaUrlPlugin } from './workerImportMetaUrl'
@@ -113,6 +113,7 @@ export async function resolvePlugins(
           }
         : undefined,
     ),
+    encodedImportPathPlugin(),
     htmlInlineProxyPlugin(config),
     cssPlugin(config),
     esbuildBannerFooterCompatPlugin(config),

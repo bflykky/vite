@@ -675,6 +675,14 @@ describe('unicode url', () => {
   })
 })
 
+test('percent-encoded path from js import', async () => {
+  expect(await page.textContent('.percent-url')).toMatch(
+    isBundled
+      ? /^\/foo\/bar\/assets\/percent_-[-\w]{8}\.png$/
+      : '/foo/bar/asset/percent%25.png',
+  )
+})
+
 describe.runIf(isBuild)('encodeURI', () => {
   test('img src with encodeURI', async () => {
     const img = await page.$('.encodeURI')

@@ -197,3 +197,53 @@ console.log(state === linkedState)
     )
   })
 })
+
+describe('encoded import paths', () => {
+  const root = join(import.meta.dirname, '../fixtures/encoded-import-path')
+  const importedValues = ['percent%', 'white space', 'white space', 'as-is']
+
+  async function createEncodedImportPathServer() {
+    const server = await createServer({
+      configFile: false,
+      root,
+      logLevel: 'error',
+      server: { middlewareMode: true, ws: false },
+    })
+    onTestFinished(() => server.close())
+    return server
+  }
+
+  test('are found in dev', async () => {
+    const server = await createEncodedImportPathServer()
+    const entry = await server.ssrLoadModule('/entry.js')
+    expect(entry.default).toStrictEqual(importedValues)
+
+    const { client } = server.environments
+    const result = await client.transformRequest('/entry.js')
+    expect(result?.code).toContain('"/percent%25.js?query=%25"')
+    expect(result?.code).toContain('"/white space.js"')
+    expect(result?.code).toContain('"/as%2520is.js"')
+  })
+
+  test('are not decoded again for requests to the dev server', async () => {
+    const server = await createEncodedImportPathServer()
+    const { pluginContainer } = server.environments.client
+    expect(await pluginContainer.resolveId('/white%20space.js')).toBeNull()
+  })
+
+  test('are found in build', async () => {
+    const [{ output }] = (await build({
+      configFile: false,
+      root,
+      logLevel: 'error',
+      build: {
+        write: false,
+        minify: false,
+        lib: { entry: 'entry.js', formats: ['es'] },
+      },
+    })) as RolldownOutput[]
+    const code = Buffer.from(output[0].code).toString('base64')
+    const entry = await import(`data:text/javascript;base64,${code}`)
+    expect(entry.default).toStrictEqual(importedValues)
+  })
+})
