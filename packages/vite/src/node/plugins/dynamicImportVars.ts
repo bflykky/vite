@@ -133,6 +133,27 @@ function parseDynamicImportPattern(
   }
 }
 
+export async function replaceAliasWithRelativePath(
+  templateLiteral: string,
+  importer: string,
+  findPath: (
+    url: string,
+    importer?: string,
+  ) => Promise<string | undefined> | string | undefined,
+): Promise<string | undefined> {
+  const filePath = await findPath(templateLiteral.slice(1, -1), importer)
+  if (!filePath) {
+    return
+  }
+  const relativePath = normalizePath(
+    posix.relative(
+      posix.dirname(normalizePath(importer)),
+      normalizePath(filePath),
+    ),
+  )
+  return '`' + (relativePath[0] === '.' ? '' : './') + relativePath + '`'
+}
+
 export async function transformDynamicImport(
   importSource: string,
   importer: string,
@@ -148,18 +169,15 @@ export async function transformDynamicImport(
   rawPattern: string
 } | null> {
   if (importSource[1] !== '.' && importSource[1] !== '/') {
-    const resolvedFileName = await resolve(importSource.slice(1, -1), importer)
-    if (!resolvedFileName) {
+    const relativeSource = await replaceAliasWithRelativePath(
+      importSource,
+      importer,
+      resolve,
+    )
+    if (!relativeSource) {
       return null
     }
-    const relativeFileName = normalizePath(
-      posix.relative(
-        posix.dirname(normalizePath(importer)),
-        normalizePath(resolvedFileName),
-      ),
-    )
-    importSource =
-      '`' + (relativeFileName[0] === '.' ? '' : './') + relativeFileName + '`'
+    importSource = relativeSource
   }
 
   const dynamicImportPattern = parseDynamicImportPattern(importSource)
@@ -190,17 +208,19 @@ export async function transformDynamicImport(
   }
 }
 
-export function dynamicImportVarsPlugin(config: ResolvedConfig): Plugin {
+export function createAliasedPathFinder(
+  config: ResolvedConfig,
+): (
+  environment: PartialEnvironment,
+  id: string,
+  importer?: string,
+) => Promise<string | undefined> {
   const resolve = createBackCompatIdResolver(config, {
     preferRelative: true,
     tryIndex: false,
     extensions: [],
   })
-  const resolveDynamicImport = (
-    environment: PartialEnvironment,
-    id: string,
-    importer?: string,
-  ) => {
+  return async (environment, id, importer) => {
     const subpathImports = resolveSubpathImports(id, importer, {
       ...environment.config.resolve,
       packageCache: config.packageCache,
@@ -212,6 +232,10 @@ export function dynamicImportVarsPlugin(config: ResolvedConfig): Plugin {
     }
     return resolve(environment, id, importer)
   }
+}
+
+export function dynamicImportVarsPlugin(config: ResolvedConfig): Plugin {
+  const findAliasedPath = createAliasedPathFinder(config)
 
   const getFilter = perEnvironmentState((environment: Environment) => {
     const { include, exclude } =
@@ -231,7 +255,7 @@ export function dynamicImportVarsPlugin(config: ResolvedConfig): Plugin {
           include,
           exclude,
           resolver(id, importer) {
-            return resolveDynamicImport(environment, id, importer)
+            return findAliasedPath(environment, id, importer)
           },
           sourcemap:
             environment.config.command !== 'build' ||
@@ -313,7 +337,7 @@ export function dynamicImportVarsPlugin(config: ResolvedConfig): Plugin {
             result = await transformDynamicImport(
               source.slice(start, end),
               importer,
-              (id, importer) => resolveDynamicImport(environment, id, importer),
+              (id, importer) => findAliasedPath(environment, id, importer),
               config.root,
               options?.attributes,
             )
