@@ -16,6 +16,27 @@ export async function runnerImport<T>(
   moduleId: string,
   inlineConfig?: InlineConfig,
 ): Promise<RunnerImportResult<T>> {
+  const originalNodeEnv = process.env.NODE_ENV
+  try {
+    return await importWithInlineEnvironment<T>(moduleId, inlineConfig)
+  } finally {
+    restoreUnsetNodeEnv(originalNodeEnv)
+  }
+}
+
+function restoreUnsetNodeEnv(originalNodeEnv: string | undefined): void {
+  if (originalNodeEnv || process.env.NODE_ENV !== 'development') return
+  if (originalNodeEnv === undefined) {
+    delete process.env.NODE_ENV
+  } else {
+    process.env.NODE_ENV = originalNodeEnv
+  }
+}
+
+async function importWithInlineEnvironment<T>(
+  moduleId: string,
+  inlineConfig?: InlineConfig,
+): Promise<RunnerImportResult<T>> {
   const isModuleSyncConditionEnabled = (await import('#module-sync-enabled'))
     .default
   const config = await resolveConfig(
